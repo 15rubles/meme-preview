@@ -21,7 +21,7 @@
     const raw = Uint8Array.from(atob(word.replace(/-/g, "+").replace(/_/g, "/") + "="), (c) => c.charCodeAt(0));
     const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
     const read = async (name) => {
-      const answer = await fetch(name + ".bin?v=55d063f8");
+      const answer = await fetch(name + ".bin?v=6a47e483");
       if (!answer.ok) throw new Error("HTTP " + answer.status);
       const box = new Uint8Array(await answer.arrayBuffer());
       const open = await crypto.subtle.decrypt({ name: "AES-GCM", iv: box.slice(0, 12) }, key, box.slice(12)).catch(() => {
@@ -31,7 +31,7 @@
     };
     const json = async (name) => JSON.parse(new TextDecoder().decode(await read(name)));
     const app = await json("app");
-    window.readSet = async (set) => set === "pics" ? json("p") : (await read(String(+set.slice(1)))).buffer;
+    window.readSet = async (set) => set === "pics" ? json("p") : (await read(app.files ? app.files[set] : String(+set.slice(1)))).buffer;
     window.hashBase = "#" + word + "/";
     document.title = app.title;
     document.head.insertAdjacentHTML("beforeend", app.head);
