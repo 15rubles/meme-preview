@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>3D preview</title>
+<style>body{margin:0;font:600 17px/1.5 -apple-system,"Trebuchet MS",sans-serif;color:#fff;background:#0c0a16}#lock{padding:18vh 24px;max-width:30em;margin:auto}</style>
+</head>
+<body>
+<p id="lock" role="status">Loading</p>
+<script src="../fflate.min.js"></script>
+<script>
+(async () => {
+  const say = (text) => {
+    document.getElementById("lock").textContent = text;
+  };
+  const word = (/^#([\w-]{43})(?:\/|$)/.exec(location.hash) || [])[1];
+  if (!word) return say("This page only opens with its full link, the one with the long part after #.");
+  try {
+    const raw = Uint8Array.from(atob(word.replace(/-/g, "+").replace(/_/g, "/") + "="), (c) => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+    const read = async (name) => {
+      const answer = await fetch(name + ".bin?v=906aff03");
+      if (!answer.ok) throw new Error("HTTP " + answer.status);
+      const box = new Uint8Array(await answer.arrayBuffer());
+      const open = await crypto.subtle.decrypt({ name: "AES-GCM", iv: box.slice(0, 12) }, key, box.slice(12)).catch(() => {
+        throw new Error("The key in the link is wrong or cut off.");
+      });
+      return fflate.gunzipSync(new Uint8Array(open));
+    };
+    const json = async (name) => JSON.parse(new TextDecoder().decode(await read(name)));
+    const app = await json("app");
+    window.readSet = async (set) => set === "pics" ? json("p") : (await read(app.files ? app.files[set] : String(+set.slice(1)))).buffer;
+    window.hashBase = "#" + word + "/";
+    document.title = app.title;
+    document.head.insertAdjacentHTML("beforeend", app.head);
+    document.body.innerHTML = app.body;
+    for (const code of app.scripts) {
+      const s = document.createElement("script");
+      s.textContent = code;
+      document.body.appendChild(s);
+    }
+  } catch (e) {
+    say("The page did not open. " + e.message);
+  }
+})();
+</script>
+</body>
+</html>
